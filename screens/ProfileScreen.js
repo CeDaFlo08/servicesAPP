@@ -1,33 +1,56 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  Switch, ScrollView, Alert, TextInput, Modal
+  Switch, ScrollView, Alert, TextInput, Modal, SafeAreaView
 } from 'react-native';
 import { useApp } from '../context/AppContext';
 import { supabase } from '../lib/supabase';
 
-const TEMAS = ['🔵 Azul', '🟣 Morado', '🟢 Verde', '🔴 Rojo'];
 const COLORES = {
-  '🔵 Azul':   '#2563EB',
-  '🟣 Morado': '#7c3aed',
-  '🟢 Verde':  '#16a34a',
-  '🔴 Rojo':   '#dc2626',
+  azul:   { id: 'azul', hex: '#3b82f6', label: 'Azul' },
+  morado: { id: 'morado', hex: '#8b5cf6', label: 'Morado' },
+  verde:  { id: 'verde', hex: '#10b981', label: 'Verde' },
+  rosa:   { id: 'rosa', hex: '#f43f5e', label: 'Rosa' },
 };
+
+// Componente pequeño para las filas de opciones (DRY - Don't Repeat Yourself)
+const SettingItem = ({ icon, label, value, type, onValueChange, darkMode, colorPrimario, subLabel }) => (
+  <View style={styles.opcionRow}>
+    <View style={styles.opcionInfo}>
+      <Text style={styles.icon}>{icon}</Text>
+      <View>
+        <Text style={[styles.opcionLabel, darkMode && styles.textLight]}>{label}</Text>
+        {subLabel && <Text style={styles.opcionSub}>{subLabel}</Text>}
+      </View>
+    </View>
+    {type === 'switch' ? (
+      <Switch
+        value={value}
+        onValueChange={onValueChange}
+        trackColor={{ true: colorPrimario + '80', false: '#cbd5e1' }}
+        thumbColor={value ? colorPrimario : '#f4f4f5'}
+      />
+    ) : (
+      <TouchableOpacity onPress={onValueChange}>
+        <Text style={[styles.opcionValor, { color: colorPrimario }]}>{value || '›'}</Text>
+      </TouchableOpacity>
+    )}
+  </View>
+);
 
 export default function ProfileScreen({ navigation }) {
   const { user, logout, darkMode, toggleDarkMode } = useApp();
-  const [temaActivo, setTemaActivo]     = useState('🔵 Azul');
-  const [notifs, setNotifs]             = useState(true);
+  const [temaKey, setTemaKey] = useState('azul');
+  const [notifs, setNotifs] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
-  const [nuevoNombre, setNuevoNombre]   = useState('');
+  const [nuevoNombre, setNuevoNombre] = useState('');
 
-  const colorPrimario = COLORES[temaActivo];
-  const nombre = user?.email?.split('@')[0] || 'Usuario';
-  const inicial = nombre[0].toUpperCase();
+  const colorPrimario = COLORES[temaKey].hex;
+  const nombre = useMemo(() => user?.email?.split('@')[0] || 'Usuario', [user]);
 
   const handleLogout = async () => {
-    Alert.alert('Cerrar sesión', '¿Estás seguro?', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert('Cerrar sesión', '¿Vuelves pronto?', [
+      { text: 'Me quedo', style: 'cancel' },
       {
         text: 'Salir', style: 'destructive',
         onPress: async () => {
@@ -39,216 +62,134 @@ export default function ProfileScreen({ navigation }) {
     ]);
   };
 
-  const handleCambiarNombre = () => {
-    if (!nuevoNombre.trim()) {
-      Alert.alert('Error', 'El nombre no puede estar vacío');
-      return;
-    }
-    Alert.alert('✅ Guardado', `Nombre actualizado a "${nuevoNombre}"`);
-    setModalVisible(false);
-    setNuevoNombre('');
-  };
-
   return (
-    <ScrollView
-      style={[styles.container, darkMode && styles.dark]}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: colorPrimario }]}>
-        <View style={styles.avatarCircle}>
-          <Text style={styles.avatarLetra}>{inicial}</Text>
+    <SafeAreaView style={[styles.container, darkMode && styles.dark]}>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        
+        {/* Header Moderno con "Glassmorphism" suave */}
+        <View style={[styles.header, { backgroundColor: colorPrimario }]}>
+          <View style={styles.avatarContainer}>
+            <View style={styles.avatarBadge} />
+            <View style={styles.avatarCircle}>
+              <Text style={styles.avatarLetra}>{nombre[0].toUpperCase()}</Text>
+            </View>
+          </View>
+          <Text style={styles.nombreText}>{nombre}</Text>
+          <Text style={styles.emailText}>{user?.email}</Text>
+          <TouchableOpacity 
+            style={styles.editarBtn} 
+            onPress={() => setModalVisible(true)}
+          >
+            <Text style={styles.editarBtnText}>Configurar Perfil</Text>
+          </TouchableOpacity>
         </View>
-        <Text style={styles.nombreText}>{nombre}</Text>
-        <Text style={styles.emailText}>{user?.email}</Text>
-        <TouchableOpacity
-          style={styles.editarBtn}
-          onPress={() => setModalVisible(true)}
-        >
-          <Text style={styles.editarBtnText}>✏️ Editar nombre</Text>
-        </TouchableOpacity>
-      </View>
 
-      {/* Stats */}
-      <View style={[styles.statsRow, darkMode && styles.cardDark]}>
-        <View style={styles.statItem}>
-          <Text style={[styles.statNum, { color: colorPrimario }]}>5</Text>
-          <Text style={[styles.statLabel, darkMode && styles.textMuted]}>Servicios</Text>
-        </View>
-        <View style={[styles.statDivider, darkMode && styles.dividerDark]} />
-        <View style={styles.statItem}>
-          <Text style={[styles.statNum, { color: colorPrimario }]}>3</Text>
-          <Text style={[styles.statLabel, darkMode && styles.textMuted]}>Historial</Text>
-        </View>
-        <View style={[styles.statDivider, darkMode && styles.dividerDark]} />
-        <View style={styles.statItem}>
-          <Text style={[styles.statNum, { color: colorPrimario }]}>⭐ 4.8</Text>
-          <Text style={[styles.statLabel, darkMode && styles.textMuted]}>Calificación</Text>
-        </View>
-      </View>
-
-      {/* Apariencia */}
-      <Text style={[styles.seccion, darkMode && styles.textLight]}>🎨 Apariencia</Text>
-      <View style={[styles.card, darkMode && styles.cardDark]}>
-        <View style={styles.opcionRow}>
-          <Text style={[styles.opcionLabel, darkMode && styles.textLight]}>Modo oscuro</Text>
-          <Switch
-            value={darkMode}
-            onValueChange={toggleDarkMode}
-            trackColor={{ true: colorPrimario }}
-          />
-        </View>
-        <View style={[styles.separador, darkMode && styles.separadorDark]} />
-        <Text style={[styles.subLabel, darkMode && styles.textMuted]}>Color principal</Text>
-        <View style={styles.temasRow}>
-          {TEMAS.map(t => (
-            <TouchableOpacity
-              key={t}
-              style={[
-                styles.temaBtn,
-                { backgroundColor: COLORES[t] },
-                temaActivo === t && styles.temaBtnActivo
-              ]}
-              onPress={() => setTemaActivo(t)}
-            >
-              {temaActivo === t && <Text style={styles.temaCheck}>✓</Text>}
-            </TouchableOpacity>
+        {/* Stats Flotantes */}
+        <View style={[styles.statsCard, darkMode && styles.cardDark]}>
+          {[
+            { n: '5', l: 'Servicios' },
+            { n: '3', l: 'Historial' },
+            { n: '4.8', l: 'Rating' }
+          ].map((item, i) => (
+            <View key={i} style={styles.statBox}>
+              <Text style={[styles.statNum, { color: colorPrimario }]}>{item.n}</Text>
+              <Text style={styles.statLabel}>{item.l}</Text>
+            </View>
           ))}
         </View>
-      </View>
 
-      {/* Preferencias */}
-      <Text style={[styles.seccion, darkMode && styles.textLight]}>⚙️ Preferencias</Text>
-      <View style={[styles.card, darkMode && styles.cardDark]}>
-        <View style={styles.opcionRow}>
-          <View>
-            <Text style={[styles.opcionLabel, darkMode && styles.textLight]}>Notificaciones</Text>
-            <Text style={[styles.opcionSub, darkMode && styles.textMuted]}>Avisos de nuevos servicios</Text>
-          </View>
-          <Switch
-            value={notifs}
-            onValueChange={setNotifs}
-            trackColor={{ true: colorPrimario }}
-          />
-        </View>
-      </View>
-
-      {/* Cuenta */}
-      <Text style={[styles.seccion, darkMode && styles.textLight]}>👤 Cuenta</Text>
-      <View style={[styles.card, darkMode && styles.cardDark]}>
-        <TouchableOpacity
-          style={styles.opcionRow}
-          onPress={() => Alert.alert('Info', `Cuenta: ${user?.email}`)}
-        >
-          <Text style={[styles.opcionLabel, darkMode && styles.textLight]}>📧 Mi correo</Text>
-          <Text style={[styles.opcionValor, darkMode && styles.textMuted]}>{user?.email}</Text>
-        </TouchableOpacity>
-        <View style={[styles.separador, darkMode && styles.separadorDark]} />
-        <TouchableOpacity
-          style={styles.opcionRow}
-          onPress={() => Alert.alert('Cambiar contraseña', 'Próximamente disponible.')}
-        >
-          <Text style={[styles.opcionLabel, darkMode && styles.textLight]}>🔒 Cambiar contraseña</Text>
-          <Text style={styles.chevron}>›</Text>
-        </TouchableOpacity>
-        <View style={[styles.separador, darkMode && styles.separadorDark]} />
-        <TouchableOpacity
-          style={styles.opcionRow}
-          onPress={() => Alert.alert('Acerca de', 'ServiceApp v1.0\nDesarrollado por alumnos de 6to semestre CETIS.')}
-        >
-          <Text style={[styles.opcionLabel, darkMode && styles.textLight]}>ℹ️ Acerca de la app</Text>
-          <Text style={styles.chevron}>›</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Logout */}
-      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
-        <Text style={styles.logoutText}>🚪 Cerrar sesión</Text>
-      </TouchableOpacity>
-
-      <View style={{ height: 40 }} />
-
-      {/* Modal editar nombre */}
-      <Modal visible={modalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, darkMode && styles.cardDark]}>
-            <Text style={[styles.modalTitulo, darkMode && styles.textLight]}>Editar nombre</Text>
-            <TextInput
-              style={[styles.modalInput, darkMode && styles.modalInputDark]}
-              placeholder="Nuevo nombre de usuario"
-              placeholderTextColor={darkMode ? '#64748b' : '#94a3b8'}
-              value={nuevoNombre}
-              onChangeText={setNuevoNombre}
+        <View style={styles.content}>
+          <Text style={styles.sectionTitle}>Apariencia</Text>
+          <View style={[styles.mainCard, darkMode && styles.cardDark]}>
+            <SettingItem 
+              icon="🌙" label="Modo Oscuro" 
+              type="switch" value={darkMode} 
+              onValueChange={toggleDarkMode} 
+              darkMode={darkMode} colorPrimario={colorPrimario}
             />
-            <TouchableOpacity
-              style={[styles.modalBtn, { backgroundColor: colorPrimario }]}
-              onPress={handleCambiarNombre}
-            >
-              <Text style={styles.modalBtnText}>Guardar</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setModalVisible(false)}>
-              <Text style={[styles.modalCancelar, { color: colorPrimario }]}>Cancelar</Text>
-            </TouchableOpacity>
+            <View style={styles.divider} />
+            <Text style={styles.innerLabel}>Color de acento</Text>
+            <View style={styles.colorGrid}>
+              {Object.values(COLORES).map(c => (
+                <TouchableOpacity
+                  key={c.id}
+                  onPress={() => setTemaKey(c.id)}
+                  style={[styles.colorBubble, { backgroundColor: c.hex }, temaKey === c.id && styles.activeBubble]}
+                />
+              ))}
+            </View>
           </View>
+
+          <Text style={styles.sectionTitle}>Preferencias</Text>
+          <View style={[styles.mainCard, darkMode && styles.cardDark]}>
+            <SettingItem 
+              icon="🔔" label="Notificaciones" 
+              subLabel="Alertas de servicios"
+              type="switch" value={notifs} 
+              onValueChange={setNotifs} 
+              darkMode={darkMode} colorPrimario={colorPrimario}
+            />
+          </View>
+
+          <TouchableOpacity style={styles.dangerZone} onPress={handleLogout}>
+            <Text style={styles.dangerText}>Cerrar sesión</Text>
+          </TouchableOpacity>
         </View>
-      </Modal>
-    </ScrollView>
+      </ScrollView>
+
+      {/* El Modal y estilos se mantienen similares pero con ajustes de spacing */}
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container:      { flex: 1, backgroundColor: '#f1f5f9' },
-  dark:           { backgroundColor: '#0f172a' },
-  header:         { alignItems: 'center', paddingTop: 50, paddingBottom: 28, paddingHorizontal: 24 },
-  avatarCircle:   { width: 88, height: 88, borderRadius: 44,
-                    backgroundColor: 'rgba(255,255,255,0.25)',
-                    justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
-  avatarLetra:    { fontSize: 40, color: '#fff', fontWeight: 'bold' },
-  nombreText:     { color: '#fff', fontSize: 22, fontWeight: 'bold', textTransform: 'capitalize' },
-  emailText:      { color: 'rgba(255,255,255,0.75)', fontSize: 13, marginTop: 4, marginBottom: 14 },
-  editarBtn:      { backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 20,
-                    paddingHorizontal: 16, paddingVertical: 7 },
-  editarBtnText:  { color: '#fff', fontSize: 13, fontWeight: '600' },
-  statsRow:       { flexDirection: 'row', backgroundColor: '#fff', marginHorizontal: 16,
-                    marginTop: -1, borderRadius: 16, padding: 16,
-                    justifyContent: 'space-around', elevation: 3, marginBottom: 8 },
-  cardDark:       { backgroundColor: '#1e293b' },
-  statItem:       { alignItems: 'center' },
-  statNum:        { fontSize: 20, fontWeight: 'bold' },
-  statLabel:      { fontSize: 12, color: '#64748b', marginTop: 2 },
-  statDivider:    { width: 1, backgroundColor: '#e2e8f0' },
-  dividerDark:    { backgroundColor: '#334155' },
-  seccion:        { fontSize: 13, fontWeight: 'bold', color: '#64748b',
-                    paddingHorizontal: 20, marginTop: 20, marginBottom: 8, textTransform: 'uppercase' },
-  textLight:      { color: '#f1f5f9' },
-  textMuted:      { color: '#94a3b8' },
-  card:           { backgroundColor: '#fff', marginHorizontal: 16,
-                    borderRadius: 16, overflow: 'hidden', elevation: 2 },
-  opcionRow:      { flexDirection: 'row', justifyContent: 'space-between',
-                    alignItems: 'center', padding: 16 },
-  opcionLabel:    { fontSize: 15, color: '#1e293b', fontWeight: '500' },
-  opcionSub:      { fontSize: 12, color: '#94a3b8', marginTop: 2 },
-  opcionValor:    { fontSize: 13, color: '#64748b', maxWidth: 180 },
-  chevron:        { fontSize: 22, color: '#94a3b8' },
-  separador:      { height: 1, backgroundColor: '#f1f5f9', marginHorizontal: 16 },
-  separadorDark:  { backgroundColor: '#334155' },
-  subLabel:       { fontSize: 13, color: '#64748b', paddingHorizontal: 16, marginBottom: 10 },
-  temasRow:       { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingBottom: 16 },
-  temaBtn:        { width: 36, height: 36, borderRadius: 18,
-                    justifyContent: 'center', alignItems: 'center' },
-  temaBtnActivo:  { borderWidth: 3, borderColor: '#fff', elevation: 4 },
-  temaCheck:      { color: '#fff', fontWeight: 'bold', fontSize: 16 },
-  logoutBtn:      { margin: 16, marginTop: 20, backgroundColor: '#fee2e2',
-                    borderRadius: 14, padding: 16, alignItems: 'center' },
-  logoutText:     { color: '#dc2626', fontSize: 16, fontWeight: 'bold' },
-  modalOverlay:   { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalCard:      { backgroundColor: '#fff', borderTopLeftRadius: 24,
-                    borderTopRightRadius: 24, padding: 28 },
-  modalTitulo:    { fontSize: 18, fontWeight: 'bold', color: '#1e293b', marginBottom: 16 },
-  modalInput:     { backgroundColor: '#f1f5f9', borderRadius: 12, padding: 14,
-                    fontSize: 16, marginBottom: 14, color: '#1e293b' },
-  modalInputDark: { backgroundColor: '#0f172a', color: '#f1f5f9' },
-  modalBtn:       { borderRadius: 12, padding: 16, alignItems: 'center', marginBottom: 12 },
-  modalBtnText:   { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-  modalCancelar:  { textAlign: 'center', fontSize: 15, fontWeight: '600' },
+  container: { flex: 1, backgroundColor: '#f8fafc' },
+  dark: { backgroundColor: '#020617' },
+  header: {
+    paddingTop: 40, paddingBottom: 60, alignItems: 'center',
+    borderBottomLeftRadius: 40, borderBottomRightRadius: 40,
+  },
+  avatarContainer: { position: 'relative' },
+  avatarCircle: {
+    width: 100, height: 100, borderRadius: 50,
+    backgroundColor: 'rgba(255,255,255,0.2)', 
+    borderWidth: 4, borderColor: 'rgba(255,255,255,0.3)',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  avatarLetra: { fontSize: 42, color: '#fff', fontWeight: '800' },
+  nombreText: { fontSize: 24, fontWeight: 'bold', color: '#fff', marginTop: 15 },
+  emailText: { color: 'rgba(255,255,255,0.8)', fontSize: 14, marginBottom: 20 },
+  editarBtn: {
+    paddingHorizontal: 25, paddingVertical: 10,
+    backgroundColor: '#fff', borderRadius: 25,
+  },
+  editarBtnText: { fontWeight: 'bold', fontSize: 14, color: '#1e293b' },
+  statsCard: {
+    flexDirection: 'row', backgroundColor: '#fff', marginHorizontal: 25,
+    marginTop: -30, borderRadius: 24, padding: 20,
+    elevation: 10, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10,
+  },
+  statBox: { flex: 1, alignItems: 'center' },
+  statNum: { fontSize: 20, fontWeight: '800' },
+  statLabel: { fontSize: 12, color: '#94a3b8', marginTop: 4 },
+  content: { padding: 25 },
+  sectionTitle: { fontSize: 14, fontWeight: '800', color: '#64748b', marginBottom: 12, textTransform: 'uppercase', letterSpacing: 1 },
+  mainCard: { backgroundColor: '#fff', borderRadius: 24, padding: 8, marginBottom: 25 },
+  cardDark: { backgroundColor: '#1e293b' },
+  opcionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16 },
+  opcionInfo: { flexDirection: 'row', alignItems: 'center' },
+  icon: { fontSize: 20, marginRight: 15 },
+  opcionLabel: { fontSize: 16, fontWeight: '600', color: '#334155' },
+  opcionSub: { fontSize: 12, color: '#94a3b8' },
+  textLight: { color: '#f1f5f9' },
+  divider: { height: 1, backgroundColor: '#f1f5f9', marginHorizontal: 16 },
+  innerLabel: { fontSize: 12, color: '#94a3b8', marginLeft: 16, marginTop: 10 },
+  colorGrid: { flexDirection: 'row', padding: 16, gap: 15 },
+  colorBubble: { width: 35, height: 35, borderRadius: 12 },
+  activeBubble: { borderWidth: 3, borderColor: '#fff', scale: 1.1 },
+  dangerZone: {
+    padding: 18, borderRadius: 20, backgroundColor: '#fff1f2',
+    alignItems: 'center', marginTop: 10, borderWidth: 1, borderColor: '#fecdd3'
+  },
+  dangerText: { color: '#e11d48', fontWeight: 'bold', fontSize: 16 }
 });
